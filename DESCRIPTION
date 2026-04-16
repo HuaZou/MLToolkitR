@@ -1,0 +1,72 @@
+Package: MLToolkitR
+Type: Package
+Title: A Unified Framework for Classification, Regression, and Model Interpretation
+Version: 0.1.0
+Authors@R: 
+    person(given = "Hua", family = "Zou", email = "zouhua1@outlook.com", role = c("aut", "cre"))
+Description: 
+    MLToolkitR provides an end-to-end machine learning workflow in R for classification 
+    (including multiclass), regression, and model interpretation. It supports data preprocessing, 
+    model training using multiple algorithms (e.g., Random Forest, SVM, XGBoost), parameter tuning, 
+    prediction, model evaluation, feature importance visualization, SHAP analysis, and data exploration. 
+License: GPL-3 + file LICENSE
+Encoding: UTF-8
+LazyData: true
+RoxygenNote: 7.3.2
+Depends: 
+    R (>= 4.1.0)
+Imports:
+    dplyr,
+    purrr,
+    caret,
+    glmnet,
+    xgboost,
+    lightgbm,
+    DALEX,
+    inTrees,
+    iml,
+    lime,
+    Boruta,
+    ggplot2,
+    scales,
+    pROC,
+    stats,
+    foreach,
+    doParallel
+Suggests:
+    rmarkdown,
+    knitr,
+    BiocStyle,
+    devtools,
+    testthat,
+    readr,
+    ggpubr,
+    ggbeeswarm,
+    corrplot,
+    ModelMetrics,
+    car,
+    WhatIf,
+    progress,
+    doSNOW,
+    reshape2,
+    catboost,
+    randomForest,    
+    pdp,
+    ingredients,
+    tidyr,
+    tidyverse,
+    Matrix,
+    tibble,
+    methods,
+    ranger,
+    e1071,
+    nnet,
+    kernlab,
+    PRROC,
+    patchwork,
+    Hmisc,
+    iterators,
+    future.apply
+VignetteBuilder: knitr
+BugReports: https://github.com/huazou/MLToolkitR/issues
+URL: https://github.com/huazou/MLToolkitR

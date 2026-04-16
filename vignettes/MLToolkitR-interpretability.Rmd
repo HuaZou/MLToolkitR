@@ -1,0 +1,155 @@
+---
+title: "Comprehensive Model Interpretation Toolkit"
+package: "MLToolkitR"
+author:
+  - name: Hua Zou
+    affiliation: SJTU
+    email: zouhua1@outlook.com
+date: "`r Sys.Date()`"
+output: 
+  BiocStyle::html_document:
+    toc: true
+    toc_depth: 3
+    toc_float: true
+    fig_width: 8
+    fig_height: 6
+  pdf_document:
+    toc: true
+vignette: >
+  %\VignetteIndexEntry{MLToolkitR interpretability}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\usepackage[utf8]{inputenc}  
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(
+  echo = TRUE,
+  warning = FALSE,
+  message = FALSE,
+  fig.align = "center",
+  cache = TRUE
+)
+library(BiocStyle)
+```
+
+
+## Introduction
+
+
+
+## Loading R packages
+
+```{r}
+library(MLToolkitR)
+library(caret)
+library(tidyverse)
+```
+
+## Importing data
+
+```{r load-data-class}
+data(data_class)
+
+sampled_data <- data_class |>
+  dplyr::group_by(NObeyesdad) |>
+  dplyr::sample_frac(size = 0.1) |>
+  dplyr::ungroup()
+
+head(sampled_data[, c(1:3, ncol(sampled_data))])
+```
+
+
+## Building model
+
+```{r}
+rf_grid <- expand.grid(
+  mtry = c(2, 5, 8)
+)
+
+model <- train_model(
+  x = data_class[, -which(names(data_class) == "NObeyesdad")],  # exclude target column
+  y = data_class$NObeyesdad,
+  method = "rf",
+  task = "classification",
+  tune = TRUE,
+  tuneGrid = rf_grid
+)
+
+model
+```
+
+## SHAP values (global/local importance)
+
+```{r}
+shap_expl <- explain_model(
+  model = model, 
+  data = data_class[, -which(names(data_class) == "NObeyesdad")], 
+  y = data_class$NObeyesdad,
+  task = "classification",
+  explainer_type = "shap")
+
+shap_expl$explanations$shap$summary_plot
+shap_expl$explanations$shap$beeswarm_plot
+```
+
+## DALEX-based explanations (permutation importance, PDP, ALE)
+
+```{r}
+dalex_expl <- explain_model(
+  model = model, 
+  data = data_class[, -which(names(data_class) == "NObeyesdad")], 
+  y = data_class$NObeyesdad,
+  task = "classification",
+  explainer_type = "dalex")
+
+dalex_expl$explanations$dalex$importance_plot
+dalex_expl$explanations$dalex$pdp_plots$pdp_Weight
+```
+
+## LIME for local explanations
+
+```{r}
+lime_expl <- explain_model(
+  model = model, 
+  data = data_class[, -which(names(data_class) == "NObeyesdad")], 
+  y = data_class$NObeyesdad,
+  task = "classification",
+  explainer_type = "lime")
+
+lime_expl$explanations$lime$plot
+```
+
+## Counterfactual explanations
+
+```{r}
+# counterfactuals_expl <- explain_model(
+#   model = model, 
+#   data = data_class[, -which(names(data_class) == "NObeyesdad")], 
+#   y = data_class$NObeyesdad,
+#   task = "classification",
+#   explainer_type = "counterfactuals")
+```
+
+## Rule-based explanations
+
+```{r}
+rules_expl <- explain_model(
+  model = model,
+  data = data_class[, -which(names(data_class) == "NObeyesdad")],
+  y = data_class$NObeyesdad,
+  task = "classification",
+  explainer_type = "rules")
+
+rules_expl$explanations$rules$plot
+```
+
+## Summary
+
+
+## System information
+
+```{r}
+sessionInfo()
+```
+

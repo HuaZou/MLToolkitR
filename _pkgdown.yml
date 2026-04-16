@@ -1,0 +1,56 @@
+url: https://huazou.github.io/MLToolkitR
+template:
+  bootstrap: 5
+
+reference:
+  - title: "Exploratory Data Analysis"
+    desc: >
+      Functions for Exploratory Data Analysis
+    contents:
+      - plot_class_distribution
+      - plot_feature_correlation
+      - plot_feature_by_group
+      - summarize_data_statistics
+  - title: "Data Processing"
+    desc: >
+      Functions to process data
+    contents:
+      - preprocess_data
+  - title: "Example data"
+    contents:
+      starts_with("data")
+  - title: "Feature Selection"
+    desc: >
+      Functions for advanced feature selection toolkit
+    contents:
+      - feature_selection
+  - title: "Model Training"
+    desc: >
+      Functions for training machine learning models for classification and regression
+    contents:
+      - train_model
+  - title: "Model Prediction"
+    desc: >
+      Functions for making predictions from a trained model
+    contents:
+      - predict_model
+  - title: "Model Evaluation"
+    desc: >
+      Functions for evaluating model performance for classification or regression tasks
+    contents:
+      - evaluate_model
+  - title: "Model Visualization"
+    desc: >
+      Functions for visualizing model performanceand Characteristics
+    contents:
+      - visualize_model
+  - title: "Model Explanation"
+    desc: >
+      Functions for model explanation using SHAP and DALEX
+    contents:
+      - explain_model
+  - title: "Automated Machine Learning Pipeline"
+    desc: >
+      Functions for automated machine learning pipeline with configurable steps
+    contents:
+      - ML_full_pipeline

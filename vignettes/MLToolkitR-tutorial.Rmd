@@ -1,0 +1,479 @@
+---
+title: "MLToolkitR Tutorial: Comprehensive Machine Learning Workflow"
+package: "MLToolkitR"
+author:
+  - name: Hua Zou
+    affiliation: SJTU
+    email: zouhua1@outlook.com
+date: "`r Sys.Date()`"
+output: 
+  BiocStyle::html_document:
+    toc: true
+    toc_depth: 3
+    toc_float: true
+    fig_width: 8
+    fig_height: 6
+  pdf_document:
+    toc: true
+vignette: >
+  %\VignetteIndexEntry{MLToolkitR Tutorial}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\usepackage[utf8]{inputenc}  
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(
+  echo = TRUE,
+  warning = FALSE,
+  message = FALSE,
+  fig.align = "center",
+  cache = TRUE
+)
+library(BiocStyle)
+```
+
+
+## Introduction
+
+**MLToolkitR** is an R package designed to streamline the workflow for supervised machine learning tasks, including both classification and regression. It provides a unified interface for:
+
+- Training models using popular algorithms such as Random Forest, SVM, XGBoost, Neural Networks, and more.
+- Automatic hyperparameter tuning using cross-validation.
+- Evaluation and visualization of model performance.
+- Interpretation of model predictions using SHAP values
+
+## Installation
+
+```{r}
+if (!require("BiocManager", quietly = TRUE)) {
+  install.packages("BiocManager")
+}
+
+# # Install suggested packages
+# BiocManager::install(c(
+#   "xgboost",
+#   "caret",
+#   "pROC"
+# ))
+
+# BiocManager::install("MLToolkitR")
+
+# install.packages("devtools")
+# devtools::install_github("huazou/MLToolkitR", 
+#                         dependencies = c("Depends", "Imports", "LinkingTo"))
+
+library(MLToolkitR)
+library(caret)
+```
+
+## Classification Workflow (data_class Dataset)
+
+```{r load-data-class}
+data(data_class)
+```
+
+
+### Step 1: Data Exploration
+
+Initial data investigation helps identify:
+
+- Class distributions
+- Feature correlations
+- Potential outliers
+- Data quality issues
+
+```{r explore-data-class}
+# 1. Class Distribution Analysis
+plot_class_distribution(data_class, class_col = "NObeyesdad")
+
+# 2. Feature Correlation Matrix
+plot_feature_correlation(data_class, top_n = 5)
+
+# 3. Feature Distribution by Class
+plot_feature_by_group(
+  data_class, 
+  feature = "Weight", 
+  group = "NObeyesdad") +
+  ggtitle("Weight by NObeyesdad")
+```
+
+### Step 2: Data Preprocessing
+
+- Missing value imputation
+- Normalization/scaling
+- Class imbalance handling
+- Outlier treatment
+
+```{r preprocess-class}
+preprocessed <- preprocess_data(
+  data = data_class[, -which(names(data_class) == "NObeyesdad")],  # exclude outcome column
+  center = TRUE,
+  scale = TRUE,
+  impute = TRUE,
+  impute_method = "median",
+  remove_collinear = TRUE,
+  collinear_cutoff = 0.85,
+  check_imbalance = TRUE,
+  target = data_class$NObeyesdad,
+  min_variance = 0.001,
+  verbose = TRUE,
+  seed = 42
+)
+
+# View preprocessing report
+preprocessed$log[c("steps", "removed_nzv", "class_balance")]
+```
+
+### Step 3: Feature Selection
+
+- `lasso`: (L1 regularization)
+- `elastic`: (L1+L2 regularization)
+- `boruta`: (All-relevant feature selection)
+- `rfe`: (Recursive Feature Elimination)
+- `mc`: (Monte Carlo Feature Selection)
+- `xgb`: (XGBoost Importance)
+
+```{r feature-selection-class}
+fs_result <- feature_selection(
+  x = data_class[, -which(names(data_class) == "NObeyesdad")],
+  y = data_class$NObeyesdad,
+  method = "boruta",
+  task = "classification"
+)
+
+fs_result$selected_features
+```
+
+### Step 4: Model Training
+
+Available Algorithms
+
+1. **logreg (Logistic Regression)**: A statistical model used for binary classification, predicting the probability of a class label by fitting data to a logistic function.
+2. **svm (Support Vector Machine)**: A supervised learning algorithm that finds the optimal hyperplane to separate data into classes, effective for both linear and non-linear classification (using kernel tricks).
+3. **knn (k-Nearest Neighbors)**: A simple, instance-based learning algorithm that classifies a data point based on the majority class among its *k* nearest neighbors in the feature space.
+4. **nb (Naive Bayes)**: A probabilistic classifier based on Bayes’ theorem, assuming feature independence. Commonly used for text classification (e.g., spam detection).
+5. **rpart (Recursive Partitioning and Regression Trees)**: An implementation of decision trees that recursively splits data into subsets based on feature values, used for both classification and regression.
+6. **rf (Random Forest)**: An ensemble method that builds multiple decision trees (via bagging) and aggregates their predictions to improve accuracy and reduce overfitting.
+7. **xgb (XGBoost, eXtreme Gradient Boosting)**: A scalable, optimized gradient-boosting framework that uses decision trees, known for its speed and performance in competitions.
+8. **lgbm (LightGBM)**: A gradient-boosting framework by Microsoft that uses tree-based learning with histogram-based algorithms for faster training and lower memory usage.
+9. **catboost (Categorical Boosting)**: A gradient-boosting algorithm designed to handle categorical features natively, with built-in robustness to overfitting.
+10. **nnet (Neural Network)**: A flexible machine learning model inspired by biological neurons, consisting of interconnected layers (input, hidden, output) that learn hierarchical feature representations.
+
+```{r training-model-class}
+rf_grid <- expand.grid(
+  mtry = c(2, 5, 8)
+)
+model <- train_model(
+  x = data_class[, -which(names(data_class) == "NObeyesdad")],  # exclude target column
+  y = data_class$NObeyesdad,
+  method = "rf",
+  task = "classification",
+  tune = TRUE,
+  tuneGrid = rf_grid
+)
+
+model$finalModel
+```
+
+### Step 5: Model Evaluation
+
+Key Metrics
+
+- **Accuracy**: Overall prediction correctness
+- **Kappa**: Agreement accounting for chance
+- **AUC-ROC**: Discrimination ability
+
+```{r model-evaluation-class}
+set.seed(123)
+data_class2 <- data_class |>
+  dplyr::filter(NObeyesdad %in% c("Normal_Weight", "Overweight_Level_I", "Overweight_Level_II"))
+
+# Split data
+train_index <- createDataPartition(data_class2$NObeyesdad, p = 0.7, list = FALSE)
+train_data <- data_class2[train_index, ]
+test_data <- data_class2[-train_index, ]
+
+# Train model
+model <- train_model(
+  x = train_data[, -which(names(train_data) == "NObeyesdad")],
+  y = train_data$NObeyesdad,
+  method = "rf",
+  task = "classification"
+)
+
+# Evaluate performance
+eval_metrics <- evaluate_model(
+  model = model,
+  newdata = test_data[, -which(names(test_data) == "NObeyesdad")],
+  y_true = test_data$NObeyesdad
+)
+print(eval_metrics)
+```
+
+
+### Step 6: Visualize Classification Results
+
+```{r visualize-class}
+plots <- visualize_model(
+  model = model,
+  newdata = test_data[, -which(names(train_data) == "NObeyesdad")],
+  y_true = test_data$NObeyesdad
+)
+print(plots$confusion_matrix)
+```
+
+### Step 7: Model Explanation with SHAP
+
+Components
+
+1. **SHAP values**: Local feature contributions
+2. **Partial Dependence**: Marginal feature effects
+3. **Feature Interactions**: Combined effects
+
+```{r shap-interpretation-class}
+explanation <- explain_model(
+  model = model,
+  data = train_data[, -which(names(train_data) == "NObeyesdad")],
+  nsim = 50,
+  top_features = 3
+)
+
+explanation$shap$beeswarm_plot
+```
+
+### Machine Learning Full Pipeline Example
+
++ Single function call
+
++ Automated step execution
+
++ Consistent output structure
+
+```{r full-pipeline-class}
+class_pipe_results <- ML_full_pipeline(
+  data = data_class,
+  target_name = "NObeyesdad",
+  task_type = "classification",
+  model_type = "rf"
+)
+```
+
+
+## Regression Workflow (data_reg Dataset)
+
+```{r load-data-reg}
+data(data_reg)
+```
+
+
+### Step 1: Data Exploration
+
+Initial data investigation helps identify:
+
+- Feature correlations
+
+```{r explore-data-reg}
+# Target Distribution
+ggplot(data_reg, aes(price)) +
+  geom_histogram(bins = 30, fill = "#4E79A7", alpha = 0.8) +
+  labs(
+    title = "Distribution of Housing Prices",
+    x = "Price ($)", y = "Count"
+  ) +
+  theme_minimal()
+
+# Pairwise Correlations
+plot_feature_correlation(data_reg, top_n = 5)
+
+# Price vs Key Features
+ggplot(data_reg, aes(x = carat, y = price)) +
+  geom_point(alpha = 0.6, color = "#E69F00") +
+  geom_smooth(method = "lm", color = "#D55E00") +
+  labs(
+    title = "Price vs carat",
+    x = "carat", y = "Price ($)"
+  ) +
+  theme_minimal()
+```
+
+### Step 2: Data Preprocessing
+
+- Missing value imputation
+- Normalization/scaling
+- Class imbalance handling
+- Outlier treatment
+
+```{r preprocess-reg}
+preprocessed <- preprocess_data(
+  data = data_reg[, -which(names(data_reg) == "price")],  # exclude outcome column
+  impute = TRUE,
+  remove_collinear = TRUE
+)
+
+# View preprocessing report
+preprocessed$log
+```
+
+### Step 3: Feature Selection
+
+- `lasso`: (L1 regularization)
+- `elastic`: (L1+L2 regularization)
+- `boruta`: (All-relevant feature selection)
+- `xgb`: (XGBoost Importance)
+
+```{r feature-selection-reg}
+fs_result <- feature_selection(
+  x = data_reg[, -which(colnames(data_reg) == "price")],
+  y = data_reg$price,
+  method = "lasso",
+  task = "regression"
+)
+
+fs_result$plots$algorithm_specific$path
+```
+
+### Step 4: Model Training
+
+Available Algorithms
+
+1. **lm (Linear Regression)**: Ordinary least squares linear regression that models the relationship between features and target variable using a linear equation. Minimizes the sum of squared residuals.
+
+2. **ridge (Ridge Regression)**: L2-regularized linear regression that adds penalty term (λ∑β²) to prevent overfitting. Shrinks coefficients but never to zero. Handles multicollinearity well.
+
+3. **lasso (Lasso Regression)**: L1-regularized linear regression that adds penalty term (λ∑|β|) to perform feature selection. Can shrink coefficients to exactly zero, eliminating unimportant features.
+
+4. **elasticnet (Elastic Net)**: Hybrid of ridge and lasso that combines L1 and L2 penalties (λ₁∑|β| + λ₂∑β²). Balances feature selection (like lasso) and group effect handling (like ridge).
+
+5. **svr (Support Vector Regression)**: Kernel-based method that finds the flattest hyperplane within a tolerance margin (ε-tube) to predict continuous values. Effective in high-dimensional spaces.
+
+6. **rpart (Recursive Partitioning - Decision Trees)**: Creates regression/classification trees by recursively splitting data on features that maximize information gain (Gini impurity or MSE reduction). Prone to overfitting.
+
+7. **rf (Random Forest)**: Ensemble of decision trees trained with bagging and random feature subsets. Reduces variance by averaging predictions from multiple decorrelated trees.
+
+8. **xgb (XGBoost - Extreme Gradient Boosting)**: Scalable gradient-boosted decision trees with regularization (L1/L2), handling missing values, and parallel processing. Optimizes loss function with additive tree building.
+
+9. **lgbm (LightGBM)**: Gradient boosting framework using leaf-wise tree growth (vs level-wise) and histogram-based algorithms for faster training. Optimized for large datasets.
+
+10. **catboost (CatBoost)**: Gradient boosting that natively handles categorical features via ordered boosting. Uses oblivious trees and advanced regularization to prevent target leakage.
+
+11. **nnet (Neural Networks)**: Feedforward artificial neural networks with one hidden layer. Learns nonlinear relationships via backpropagation and activation functions (sigmoid/ReLU). Requires scaled data.
+
+
+```{r training-model-reg}
+model <- train_model(
+  x = data_reg[, -which(names(data_reg) == "price")],  # exclude target column
+  y = data_reg$price,
+  method = "rf",
+  task = "regression",
+  tune = TRUE
+)
+
+model$finalModel
+```
+
+### Step 5: Model Evaluation
+
+Key Metrics
+
+- **RMSE** (Root Mean Squared Error)
+- **R-squared** (variance explained)
+- **MAE** (Mean Absolute Error)
+
+```{r model-evaluation-reg}
+
+set.seed(123)
+
+# Split regression data
+train_index <- createDataPartition(data_reg$price, p = 0.7, list = FALSE)
+train_reg <- data_reg[train_index, ]
+test_reg <- data_reg[-train_index, ]
+
+# Train and evaluate
+reg_model <- train_model(
+  x = train_reg[, -which(names(train_reg) == "price")],
+  y = train_reg$price,
+  method = "rf",
+  task = "regression"
+)
+reg_metrics <- evaluate_model(
+  model = reg_model,
+  newdata = test_reg[, -which(names(test_reg) == "price")],
+  y_true = test_reg$price
+)
+print(reg_metrics)
+```
+
+
+### Step 6: Visualize Classification Results
+
+```{r visualize-reg}
+plots <- visualize_model(
+  model = reg_model, 
+  newdata = test_reg[, -which(names(test_reg) == "price")], 
+  y_true = test_reg$price)
+
+print(plots$actual_vs_predicted)
+```
+
+### Step 7: Model Explanation with SHAP
+
+Components
+
+1. **SHAP values**: Local feature contributions
+2. **Partial Dependence**: Marginal feature effects
+3. **Feature Interactions**: Combined effects
+
+```{r shap-interpretation-reg}
+explanation <- explain_model(
+  model = reg_model,
+  data = train_reg[, -which(names(train_reg) == "price")],
+  nsim = 50,
+  top_features = 3
+)
+
+explanation$shap$beeswarm_plot
+```
+
+
+### Machine Learning Full Pipeline Example
+
++ Single function call
+
++ Automated step execution
+
++ Consistent output structure
+
+```{r full-pipeline-reg}
+reg_pipe_results <- ML_full_pipeline(
+  data = data_reg,
+  target_name = "price",
+  task_type = "regression",
+  execute_steps = list(
+    explore = FALSE,      # Skip exploration
+    preprocess = FALSE,   # Skip exploration
+    explain = FALSE       # Skip SHAP explanation
+  ),
+  fs_method = "boruta",   # Use elastic net for feature selection
+  model_type = "rf"       # Use boruta
+)
+```
+
+
+## Summary
+
+MLToolkitR simplifies the process of:
+
+- Preprocessing data with `preprocess_data()`
+- Feature selection with `feature_selection()`
+- Training and tuning models with `train_model()`
+- Evaluating and visualizing performance with `evaluate_model()` and `visualize_model()`
+- Explaining model predictions with `explain_model()` using SHAP
+- Full Machine learning pipeline with `ML_full_pipeline`
+
+## System information
+
+```{r}
+sessionInfo()
+```
+

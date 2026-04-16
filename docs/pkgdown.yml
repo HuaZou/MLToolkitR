@@ -1,0 +1,9 @@
+pandoc: 3.6.4
+pkgdown: 2.1.1
+pkgdown_sha: ~
+articles:
+  MLToolkitR-tutorial: MLToolkitR-tutorial.html
+last_built: 2025-05-02T10:49Z
+urls:
+  reference: https://huazou.github.io/MLToolkitR/reference
+  article: https://huazou.github.io/MLToolkitR/articles
